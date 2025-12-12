@@ -3,12 +3,14 @@ const env = require('../utils/env')
 const db = require('../utils/db')
 const client = require('../api/client')
 const events = require('./events')
+const dm = require('../handlers/dm')
 
 env.load(path.join(__dirname, '.env'))
 
 const prefix = ','
 const bot = new client(process.env.token)
 
+dm.init(bot)
 events(bot, prefix)
 
 bot.on('error', err => console.log('error:', err))

@@ -6,5 +6,7 @@ module.exports = {
     separator: require('./separator'),
     media: require('./media'),
     row: require('./row'),
-    thumbnail: require('./thumbnail')
+    thumbnail: require('./thumbnail'),
+    select: require('./select'),
+    ...require('./modal')
 }

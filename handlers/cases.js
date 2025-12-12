@@ -1,4 +1,5 @@
 const { server } = require('./database')
+const dm = require('./dm')
 
 const chars = 'abcdefghijklmnopqrstuvwxyz0123456789'
 
@@ -10,9 +11,15 @@ function generateId(length = 6) {
     return id
 }
 
-async function create(guildId, data) {
+async function create(guildId, data, notify = true) {
     const id = generateId()
-    return server.addCase(guildId, { id, ...data })
+    const newCase = await server.addCase(guildId, { id, ...data })
+    
+    if (notify && newCase) {
+        dm.notifyCase(newCase, guildId).catch(() => {})
+    }
+    
+    return newCase
 }
 
 async function get(guildId, userId) {

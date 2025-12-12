@@ -12,10 +12,17 @@ async function setPrefix(serverId, prefix) {
     )
 }
 
-async function getCases(serverId, userId) {
+async function getCases(serverId, userId = null) {
     const data = await db.server(serverId)?.findOne({ _id: 'cases' })
     if (!data?.cases) return []
-    return data.cases.filter(c => c.userId === userId)
+    if (userId) return data.cases.filter(c => c.userId === userId)
+    return data.cases
+}
+
+async function getCase(serverId, caseId) {
+    const data = await db.server(serverId)?.findOne({ _id: 'cases' })
+    if (!data?.cases) return null
+    return data.cases.find(c => c.id === caseId) || null
 }
 
 async function addCase(serverId, caseData) {
@@ -34,4 +41,21 @@ async function addCase(serverId, caseData) {
     return newCase
 }
 
-module.exports = { getSettings, setPrefix, getCases, addCase }
+async function updateCase(serverId, caseId, updates) {
+    const data = await db.server(serverId)?.findOne({ _id: 'cases' })
+    if (!data?.cases) return null
+
+    const idx = data.cases.findIndex(c => c.id === caseId)
+    if (idx === -1) return null
+
+    data.cases[idx] = { ...data.cases[idx], ...updates }
+
+    await db.server(serverId).updateOne(
+        { _id: 'cases' },
+        { $set: { cases: data.cases } }
+    )
+
+    return data.cases[idx]
+}
+
+module.exports = { getSettings, setPrefix, getCases, getCase, addCase, updateCase }

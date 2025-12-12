@@ -140,7 +140,11 @@ class client extends EventEmitter {
                 res.on('data', chunk => data += chunk)
                 res.on('end', () => {
                     try {
-                        resolve(data ? JSON.parse(data) : null)
+                        const parsed = data ? JSON.parse(data) : null
+                        if (parsed?.code || parsed?.errors) {
+                            console.error('Discord API error:', method, path, JSON.stringify(parsed, null, 2))
+                        }
+                        resolve(parsed)
                     } catch (e) {
                         reject(e)
                     }
@@ -160,17 +164,19 @@ class client extends EventEmitter {
 
     reply(interaction, content, ephemeral = false) {
         const body = typeof content === 'string' ? { content } : content
-        if (ephemeral) body.flags = 64
+        if (ephemeral) body.flags = (body.flags || 0) | 64
         return this.request('POST', `/interactions/${interaction.id}/${interaction.token}/callback`, {
             type: 4,
             data: body
         })
     }
 
-    defer(interaction, ephemeral = false) {
+    defer(interaction, ephemeral = false, flags = 0) {
+        const data = {}
+        if (ephemeral || flags) data.flags = (flags || 0) | (ephemeral ? 64 : 0)
         return this.request('POST', `/interactions/${interaction.id}/${interaction.token}/callback`, {
             type: 5,
-            data: ephemeral ? { flags: 64 } : {}
+            data
         })
     }
 

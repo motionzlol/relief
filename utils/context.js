@@ -10,11 +10,11 @@ function hasPermission(permissions, flag) {
 
 async function canModerate(ctx, requiredPerm) {
     if (ctx.hasPermission(PERMISSIONS.ADMINISTRATOR)) return true
+    if (requiredPerm && ctx.hasPermission(requiredPerm)) return true
     if (ctx.guildId) {
         const guild = await ctx.bot.getGuild(ctx.guildId)
         if (guild?.owner_id === ctx.userId) return true
     }
-    if (requiredPerm && ctx.hasPermission(requiredPerm)) return true
     return false
 }
 

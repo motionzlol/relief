@@ -2,6 +2,7 @@ const { option } = require('../../../api/slash')
 const { PERMISSIONS, canModerate } = require('../../../utils/context')
 const { error } = require('../../../utils/errors')
 const cases = require('../../../handlers/cases')
+const { container, text, separator } = require('../../../api/components')
 
 module.exports = {
     name: 'warn',
@@ -65,13 +66,19 @@ module.exports = {
             return ctx.reply('failed to create case')
         }
 
-        const expiry = expiresAt ? `expires <t:${Math.floor(expiresAt / 1000)}:R>` : ''
+        const expiry = expiresAt ? `<t:${Math.floor(expiresAt / 1000)}:R>` : 'never'
 
         ctx.reply({
-            embeds: [{
-                description: `warned <@${userId}>\n\n\`${newCase.id}\` ${reason || 'no reason'}${expiry ? `\n${expiry}` : ''}`,
-                color: 0xfaa61a
-            }]
-        })
+            components: [
+                container([
+                    text(`## warned <@${userId}>`),
+                    separator({ spacing: separator.small }),
+                    text(`### \`${newCase.id}\` warn`),
+                    separator({ divider: false, spacing: separator.small }),
+                    text(`**reason:** ${reason || 'no reason'}\n**expires:** ${expiry}`)
+                ], { color: 0x2b2d31 })
+            ],
+            flags: 32768
+        }).catch(e => console.error('warn reply error:', e))
     }
 }
