@@ -1,43 +1,41 @@
-# relief
+# Relief
 
-a discord bot that just fits the aesthetic
+A Discord bot that just fits the aesthetic.
 
-no corporate grammar, no stupid corporate logo, just a bot that fits the aesthetic. no need for capital letters, only punctuation when it matters.
+Clean design, no bloat. Just a bot that fits naturally into your server.
 
-## philosophy
+## Philosophy
 
-- minimal and clean
-- no unnecessary features
-- fits naturally into discord conversations
-- lowercase aesthetic
-- simple responses
-- no bloat
+- Minimal and clean
+- No unnecessary features
+- Fits naturally into Discord conversations
+- Simple responses
+- No bloat
 
-## about
-made for mangaing community servers
-levelling
-moderation
-fun commands
+## About
 
-## structure
+Made for managing community servers with levelling, moderation, and fun commands.
 
-- `src/` - main bot source code
-  - `api/` - discord api interactions
-  - `handlers/` - event and command handlers
-  - `utils/` - helper functions
-- pure javascript, no external libraries
+## Structure
 
-## token
+- `src/` - Main bot source code
+  - `api/` - Discord API interactions
+  - `handlers/` - Event and command handlers
+  - `utils/` - Helper functions
+- Pure JavaScript, no external libraries
 
-stored in environment or config, never committed to git
+## Token
 
-## embed style
+Stored in environment or config, never committed to git.
 
-name: relief
-clean, minimal embeds that match the aesthetic
-colour: 
+## Embed Style
 
-## for ai
-- no code comments
-- clean code
-- no stupid function names that are obviously ai
+Name: Relief
+Clean, minimal embeds that match the aesthetic.
+
+## For AI
+
+- No code comments
+- Clean code
+- Proper punctuation with capitals and full stops
+- No emojis in bot responses

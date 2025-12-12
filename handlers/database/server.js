@@ -15,8 +15,8 @@ async function setPrefix(serverId, prefix) {
 async function getCases(serverId, userId = null) {
     const data = await db.server(serverId)?.findOne({ _id: 'cases' })
     if (!data?.cases) return []
-    if (userId) return data.cases.filter(c => c.userId === userId)
-    return data.cases
+    const cases = userId ? data.cases.filter(c => c.userId === userId) : data.cases
+    return cases.slice().reverse()
 }
 
 async function getCase(serverId, caseId) {

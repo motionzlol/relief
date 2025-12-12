@@ -5,10 +5,10 @@ const { container, text } = require('../../../api/components')
 
 module.exports = {
     name: 'role',
-    description: 'add or remove a role from a user',
+    description: 'Add or remove a role from a user.',
     options: [
-        option('user', 'user to modify', option.user, true),
-        option('role', 'role to add/remove', option.role, true)
+        option('user', 'User to modify.', option.user, true),
+        option('role', 'Role to add or remove.', option.role, true)
     ],
     run: async ctx => {
         if (!ctx.guildId) {
@@ -23,7 +23,7 @@ module.exports = {
         const roleArg = ctx.getOption('role') || ctx.args.slice(1).join(' ')
 
         if (!targetId || !roleArg) {
-            return ctx.reply('usage: `role <@user> <role>`')
+            return ctx.reply('Usage: `role <@user> <role>`')
         }
 
         const [member, roles, executor] = await Promise.all([
@@ -33,21 +33,21 @@ module.exports = {
         ])
 
         if (!member) {
-            return ctx.reply('user not found')
+            return ctx.reply('User not found.')
         }
 
         const roleId = roleArg.replace(/[<@&>]/g, '')
         const roleName = roleArg.toLowerCase()
         const targetRole = roles.find(r => r.id === roleId || r.name.toLowerCase() === roleName)
         if (!targetRole) {
-            return ctx.reply('role not found')
+            return ctx.reply('Role not found.')
         }
 
         const executorRoles = executor?.roles || []
         const executorHighest = Math.max(0, ...roles.filter(r => executorRoles.includes(r.id)).map(r => r.position))
 
         if (targetRole.position >= executorHighest && !ctx.hasPermission(PERMISSIONS.ADMINISTRATOR)) {
-            return ctx.reply('that role is above your highest role')
+            return ctx.reply('That role is above your highest role.')
         }
 
         const hasRole = member.roles?.includes(targetRole.id)
@@ -55,21 +55,25 @@ module.exports = {
 
         if (hasRole) {
             result = await ctx.bot.removeRole(ctx.guildId, targetId, targetRole.id).catch(e => e)
-            action = 'removed'
+            action = 'Removed'
         } else {
             result = await ctx.bot.addRole(ctx.guildId, targetId, targetRole.id).catch(e => e)
-            action = 'added'
+            action = 'Added'
         }
 
         if (result?.code) {
-            return ctx.reply('failed to modify role')
+            return ctx.reply('Failed to modify role.')
         }
+
+        const displayName = member.user?.global_name || member.user?.username || targetId
+        const username = member.user?.username || targetId
+        const userDisplay = member.user?.global_name ? `${displayName} (${username})` : username
 
         ctx.reply({
             components: [
                 container([
-                    text(`${action} <@&${targetRole.id}> ${action === 'added' ? 'to' : 'from'} <@${targetId}>`)
-                ], { color: 0x2b2d31 })
+                    text(`${action} ${targetRole.name} ${action === 'Added' ? 'to' : 'from'} ${userDisplay}.`)
+                ], { color: 0xf49cb4 })
             ],
             flags: 32768
         }).catch(e => console.error('role error:', e))

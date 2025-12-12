@@ -3,9 +3,9 @@ const { container, text, media } = require('../../../api/components')
 
 module.exports = {
     name: 'avatar',
-    description: 'get a user\'s avatar',
+    description: 'Get a user\'s avatar.',
     options: [
-        option('user', 'user to get avatar of', option.user, false)
+        option('user', 'User to get avatar of.', option.user, false)
     ],
     run: async ctx => {
         const targetId = ctx.getOption('user') || ctx.args[0]?.replace(/[<@!>]/g, '') || ctx.userId
@@ -13,7 +13,7 @@ module.exports = {
         const user = await ctx.bot.getUser(targetId).catch(() => null)
 
         if (!user) {
-            return ctx.reply('user not found')
+            return ctx.reply('User not found.')
         }
 
         const avatar = user.avatar 
@@ -25,7 +25,7 @@ module.exports = {
                 container([
                     text(`## ${user.username}`),
                     media(avatar)
-                ], { color: 0x2b2d31 })
+                ], { color: 0xf49cb4 })
             ],
             flags: 32768
         }).catch(e => console.error('avatar error:', e))

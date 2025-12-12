@@ -5,21 +5,42 @@ const { server } = require('../../../handlers/database')
 const { container, text, separator, row, button, select, modal, textInput } = require('../../../api/components')
 const { registerComponent, registerModal } = require('../../events/interaction')
 
+let botRef = null
+
 function isUserId(str) {
     return /^\d{17,19}$/.test(str)
 }
 
-function buildSingleCase(c, guildId, showEditSelect = false) {
-    const relTime = c.timestamp ? `<t:${Math.floor(c.timestamp / 1000)}:R>` : 'unknown'
-    const expires = c.expiresAt ? `<t:${Math.floor(c.expiresAt / 1000)}:f>` : 'never'
-    const status = c.revoked ? ' ~~revoked~~' : ''
+async function formatUserDisplay(userId) {
+    if (!botRef || !userId) return userId
+    const user = await botRef.getUser(userId).catch(() => null)
+    if (!user) return userId
+    const displayName = user.global_name || user.username
+    return user.global_name ? `${displayName} (${user.username})` : user.username
+}
+
+async function buildSingleCase(c, guildId, showEditSelect = false) {
+    const relTime = c.timestamp ? `<t:${Math.floor(c.timestamp / 1000)}:R>` : 'Unknown'
+    const expires = c.expiresAt ? `<t:${Math.floor(c.expiresAt / 1000)}:f>` : 'Never'
+    const status = c.revoked ? ' ~~Revoked~~' : ''
+
+    const userDisplay = await formatUserDisplay(c.userId)
+    const modDisplay = await formatUserDisplay(c.moderatorId)
+
+    let details = `**User:** ${userDisplay}\n**Reason:** ${c.reason || 'No reason provided.'}\n**Moderator:** ${modDisplay}\n**Created:** ${relTime}\n**Expires:** ${expires}`
+    if (c.proof) {
+        const proofText = c.proof.content?.startsWith('http') 
+            ? `[View attachment](${c.proof.content})`
+            : c.proof.content
+        details += `\n**Proof:** ${proofText} ([Jump](${c.proof.link}))`
+    }
 
     const components = [
         container([
-            text(`### \`${c.id}\` ${c.type || 'unknown'}${status}`),
+            text(`### \`${c.id}\` ${c.type || 'Unknown'}${status}`),
             separator({ divider: false, spacing: separator.small }),
-            text(`**user:** <@${c.userId}>\n**reason:** ${c.reason || 'no reason'}\n**moderator:** <@${c.moderatorId || 'unknown'}>\n**created:** ${relTime}\n**expires:** ${expires}`)
-        ], { color: c.revoked ? 0x5865f2 : 0x2b2d31 }),
+            text(details)
+        ], { color: 0xf49cb4 }),
         row([
             button({ label: c.revoked ? 'Revoked' : 'Revoke', style: button.secondary, id: `case_revoke_${guildId}_${c.id}`, disabled: c.revoked }),
             button({ label: 'Edit', style: button.secondary, id: `case_edit_${guildId}_${c.id}` })
@@ -30,10 +51,10 @@ function buildSingleCase(c, guildId, showEditSelect = false) {
         components.push(row([
             select({
                 id: `case_editsel_${guildId}_${c.id}`,
-                placeholder: 'choose field to edit...',
+                placeholder: 'Choose field to edit...',
                 options: [
-                    select.option('Reason', 'reason', 'edit the case reason'),
-                    select.option('Expires', 'expires', 'edit expiry date')
+                    select.option('Reason', 'reason', 'Edit the case reason.'),
+                    select.option('Expires', 'expires', 'Edit expiry date.')
                 ]
             })
         ]))
@@ -42,21 +63,32 @@ function buildSingleCase(c, guildId, showEditSelect = false) {
     return { components, flags: 32768 }
 }
 
-function buildCasePage(cases, page, label, cacheKey, showSelect = false) {
+async function buildCasePage(cases, page, label, cacheKey, showSelect = false) {
     const c = cases[page]
     const total = cases.length
-    const relTime = c.timestamp ? `<t:${Math.floor(c.timestamp / 1000)}:R>` : 'unknown'
-    const expires = c.expiresAt ? `<t:${Math.floor(c.expiresAt / 1000)}:f>` : 'never'
-    const status = c.revoked ? ' ~~revoked~~' : ''
+    const relTime = c.timestamp ? `<t:${Math.floor(c.timestamp / 1000)}:R>` : 'Unknown'
+    const expires = c.expiresAt ? `<t:${Math.floor(c.expiresAt / 1000)}:f>` : 'Never'
+    const status = c.revoked ? ' ~~Revoked~~' : ''
+
+    const userDisplay = await formatUserDisplay(c.userId)
+    const modDisplay = await formatUserDisplay(c.moderatorId)
+
+    let details = `**User:** ${userDisplay}\n**Reason:** ${c.reason || 'No reason provided.'}\n**Moderator:** ${modDisplay}\n**Created:** ${relTime}\n**Expires:** ${expires}`
+    if (c.proof) {
+        const proofText = c.proof.content?.startsWith('http') 
+            ? `[View attachment](${c.proof.content})`
+            : c.proof.content
+        details += `\n**Proof:** ${proofText} ([Jump](${c.proof.link}))`
+    }
 
     const components = [
         container([
             text(`## ${label}`),
             separator({ spacing: separator.small }),
-            text(`### \`${c.id}\` ${c.type || 'unknown'}${status}`),
+            text(`### \`${c.id}\` ${c.type || 'Unknown'}${status}`),
             separator({ divider: false, spacing: separator.small }),
-            text(`**user:** <@${c.userId}>\n**reason:** ${c.reason || 'no reason'}\n**moderator:** <@${c.moderatorId || 'unknown'}>\n**created:** ${relTime}\n**expires:** ${expires}`)
-        ], { color: c.revoked ? 0x5865f2 : 0x2b2d31 }),
+            text(details)
+        ], { color: 0xf49cb4 }),
         row([
             button({ label: 'Previous', style: button.secondary, id: `cases_btn_${cacheKey}_${page - 1}`, disabled: page === 0 }),
             button({ label: `${page + 1}/${total}`, style: button.secondary, id: `cases_jump_${cacheKey}_${page}` }),
@@ -66,10 +98,10 @@ function buildCasePage(cases, page, label, cacheKey, showSelect = false) {
 
     if (showSelect) {
         const pageOptions = cases.map((cs, i) => 
-            select.option(`Page ${i + 1} - ${cs.id}`, `${i}`, cs.reason?.slice(0, 50) || 'no reason', i === page)
+            select.option(`Page ${i + 1} - ${cs.id}`, `${i}`, cs.reason?.slice(0, 50) || 'No reason.', i === page)
         )
         components.push(row([
-            select({ id: `cases_sel_${cacheKey}`, placeholder: 'jump to page...', options: pageOptions })
+            select({ id: `cases_sel_${cacheKey}`, placeholder: 'Jump to page...', options: pageOptions })
         ]))
     }
 
@@ -94,6 +126,7 @@ function setCachedCases(cacheKey, cases, label) {
 }
 
 registerComponent('cases_btn_', async (bot, interaction, customId) => {
+    botRef = bot
     const parts = customId.replace('cases_btn_', '').split('_')
     const page = parseInt(parts.pop())
     const cacheKey = parts.join('_')
@@ -103,18 +136,19 @@ registerComponent('cases_btn_', async (bot, interaction, customId) => {
     }
 
     const cases = await getCachedCases(cacheKey)
-    const label = labelCache.get(cacheKey) || 'cases'
+    const label = labelCache.get(cacheKey) || 'Cases'
     if (!cases || !cases[page]) {
         return bot.request('POST', `/interactions/${interaction.id}/${interaction.token}/callback`, { type: 6 })
     }
 
     bot.request('POST', `/interactions/${interaction.id}/${interaction.token}/callback`, {
         type: 7,
-        data: buildCasePage(cases, page, label, cacheKey)
+        data: await buildCasePage(cases, page, label, cacheKey)
     })
 })
 
 registerComponent('cases_sel_', async (bot, interaction, customId, values) => {
+    botRef = bot
     const cacheKey = customId.replace('cases_sel_', '')
     const page = parseInt(values[0])
 
@@ -123,35 +157,37 @@ registerComponent('cases_sel_', async (bot, interaction, customId, values) => {
     }
 
     const cases = await getCachedCases(cacheKey)
-    const label = labelCache.get(cacheKey) || 'cases'
+    const label = labelCache.get(cacheKey) || 'Cases'
     if (!cases || !cases[page]) {
         return bot.request('POST', `/interactions/${interaction.id}/${interaction.token}/callback`, { type: 6 })
     }
 
     bot.request('POST', `/interactions/${interaction.id}/${interaction.token}/callback`, {
         type: 7,
-        data: buildCasePage(cases, page, label, cacheKey, false)
+        data: await buildCasePage(cases, page, label, cacheKey, false)
     })
 })
 
 registerComponent('cases_jump_', async (bot, interaction, customId) => {
+    botRef = bot
     const parts = customId.replace('cases_jump_', '').split('_')
     const page = parseInt(parts.pop())
     const cacheKey = parts.join('_')
 
     const cases = await getCachedCases(cacheKey)
-    const label = labelCache.get(cacheKey) || 'cases'
+    const label = labelCache.get(cacheKey) || 'Cases'
     if (!cases) {
         return bot.request('POST', `/interactions/${interaction.id}/${interaction.token}/callback`, { type: 6 })
     }
 
     bot.request('POST', `/interactions/${interaction.id}/${interaction.token}/callback`, {
         type: 7,
-        data: buildCasePage(cases, page || 0, label, cacheKey, true)
+        data: await buildCasePage(cases, page || 0, label, cacheKey, true)
     })
 })
 
 registerComponent('case_revoke_', async (bot, interaction, customId) => {
+    botRef = bot
     const parts = customId.replace('case_revoke_', '').split('_')
     const caseId = parts.pop()
     const guildId = parts.join('_')
@@ -165,11 +201,12 @@ registerComponent('case_revoke_', async (bot, interaction, customId) => {
 
     bot.request('POST', `/interactions/${interaction.id}/${interaction.token}/callback`, {
         type: 7,
-        data: buildSingleCase(updated, guildId)
+        data: await buildSingleCase(updated, guildId)
     })
 })
 
 registerComponent('case_edit_', async (bot, interaction, customId) => {
+    botRef = bot
     const parts = customId.replace('case_edit_', '').split('_')
     const caseId = parts.pop()
     const guildId = parts.join('_')
@@ -186,7 +223,7 @@ registerComponent('case_edit_', async (bot, interaction, customId) => {
 
     bot.request('POST', `/interactions/${interaction.id}/${interaction.token}/callback`, {
         type: 7,
-        data: buildSingleCase(c, guildId, true)
+        data: await buildSingleCase(c, guildId, true)
     })
 })
 
@@ -204,21 +241,22 @@ registerComponent('case_editsel_', async (bot, interaction, customId, values) =>
     if (field === 'reason') {
         bot.request('POST', `/interactions/${interaction.id}/${interaction.token}/callback`, {
             type: 9,
-            data: modal(`case_modal_reason_${guildId}_${caseId}`, 'edit reason', [
-                row([textInput({ id: 'reason', label: 'reason', style: textInput.paragraph, value: c?.reason || '', max: 500 })])
+            data: modal(`case_modal_reason_${guildId}_${caseId}`, 'Edit Reason', [
+                row([textInput({ id: 'reason', label: 'Reason', style: textInput.paragraph, value: c?.reason || '', max: 500 })])
             ])
         })
     } else if (field === 'expires') {
         bot.request('POST', `/interactions/${interaction.id}/${interaction.token}/callback`, {
             type: 9,
-            data: modal(`case_modal_expires_${guildId}_${caseId}`, 'edit expiry', [
-                row([textInput({ id: 'expires', label: 'expires in days (0 = never)', style: textInput.short, value: '', max: 10 })])
+            data: modal(`case_modal_expires_${guildId}_${caseId}`, 'Edit Expiry', [
+                row([textInput({ id: 'expires', label: 'Expires in days (0 = never)', style: textInput.short, value: '', max: 10 })])
             ])
         })
     }
 })
 
 registerModal('case_modal_reason_', async (bot, interaction, customId, fields) => {
+    botRef = bot
     const parts = customId.replace('case_modal_reason_', '').split('_')
     const caseId = parts.pop()
     const guildId = parts.join('_')
@@ -232,11 +270,12 @@ registerModal('case_modal_reason_', async (bot, interaction, customId, fields) =
 
     bot.request('POST', `/interactions/${interaction.id}/${interaction.token}/callback`, {
         type: 7,
-        data: buildSingleCase(updated, guildId)
+        data: await buildSingleCase(updated, guildId)
     })
 })
 
 registerModal('case_modal_expires_', async (bot, interaction, customId, fields) => {
+    botRef = bot
     const parts = customId.replace('case_modal_expires_', '').split('_')
     const caseId = parts.pop()
     const guildId = parts.join('_')
@@ -253,18 +292,20 @@ registerModal('case_modal_expires_', async (bot, interaction, customId, fields) 
 
     bot.request('POST', `/interactions/${interaction.id}/${interaction.token}/callback`, {
         type: 7,
-        data: buildSingleCase(updated, guildId)
+        data: await buildSingleCase(updated, guildId)
     })
 })
 
 module.exports = {
     name: 'cases',
-    description: 'view moderation cases',
+    description: 'View moderation cases.',
     options: [
-        option('case_id', 'specific case ID to view', option.string, false),
-        option('user', 'user to view cases for', option.user, false)
+        option('case_id', 'Specific case ID to view.', option.string, false),
+        option('user', 'User to view cases for.', option.user, false)
     ],
     run: async ctx => {
+        botRef = ctx.bot
+
         if (!ctx.guildId) {
             return error(ctx, 'serverOnly')
         }
@@ -280,33 +321,46 @@ module.exports = {
             if (isUserId(arg)) {
                 const cases = await server.getCases(ctx.guildId, arg)
                 if (!cases || cases.length === 0) {
-                    return ctx.reply('no cases found')
+                    return ctx.reply('No cases found.')
                 }
+                const targetUser = await ctx.bot.getUser(arg).catch(() => null)
+                const displayName = targetUser?.global_name || targetUser?.username || arg
+                const username = targetUser?.username || arg
+                const userDisplay = targetUser?.global_name ? `${displayName} (${username})` : username
+
                 const cacheKey = `${ctx.guildId}_${arg}`
-                const label = `cases for <@${arg}>`
+                const label = `Cases for ${userDisplay}`
                 setCachedCases(cacheKey, cases, label)
-                return ctx.reply(buildCasePage(cases, 0, label, cacheKey)).catch(e => console.error('cases reply error:', e))
+                return ctx.reply(await buildCasePage(cases, 0, label, cacheKey)).catch(e => console.error('cases reply error:', e))
             }
 
             const singleCase = await server.getCase(ctx.guildId, arg)
             if (singleCase) {
                 singleCaseCache.set(`${ctx.guildId}_${arg}`, singleCase)
-                return ctx.reply(buildSingleCase(singleCase, ctx.guildId)).catch(e => console.error('cases reply error:', e))
+                return ctx.reply(await buildSingleCase(singleCase, ctx.guildId)).catch(e => console.error('cases reply error:', e))
             }
-            return ctx.reply('case not found')
+            return ctx.reply('Case not found.')
         }
 
         const userId = targetId ? targetId.replace(/[<@!>]/g, '') : null
         const cases = await server.getCases(ctx.guildId, userId)
 
         if (!cases || cases.length === 0) {
-            return ctx.reply('no cases found')
+            return ctx.reply('No cases found.')
+        }
+
+        let label = 'All server cases'
+        if (userId) {
+            const targetUser = await ctx.bot.getUser(userId).catch(() => null)
+            const displayName = targetUser?.global_name || targetUser?.username || userId
+            const username = targetUser?.username || userId
+            const userDisplay = targetUser?.global_name ? `${displayName} (${username})` : username
+            label = `Cases for ${userDisplay}`
         }
 
         const cacheKey = `${ctx.guildId}_${userId || 'all'}`
-        const label = userId ? `cases for <@${userId}>` : 'all server cases'
         setCachedCases(cacheKey, cases, label)
 
-        ctx.reply(buildCasePage(cases, 0, label, cacheKey)).catch(e => console.error('cases reply error:', e))
+        ctx.reply(await buildCasePage(cases, 0, label, cacheKey)).catch(e => console.error('cases reply error:', e))
     }
 }

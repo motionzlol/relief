@@ -11,12 +11,12 @@ function generateId(length = 6) {
     return id
 }
 
-async function create(guildId, data, notify = true) {
+async function create(guildId, data, notify = true, channelId = null) {
     const id = generateId()
     const newCase = await server.addCase(guildId, { id, ...data })
     
     if (notify && newCase) {
-        dm.notifyCase(newCase, guildId).catch(() => {})
+        await dm.notifyCase(newCase, guildId, channelId).catch(() => {})
     }
     
     return newCase

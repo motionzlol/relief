@@ -123,7 +123,7 @@ class client extends EventEmitter {
         this.emit('close', code)
     }
 
-    request(method, path, body = null) {
+    request(method, path, body = null, extraHeaders = {}) {
         return new Promise((resolve, reject) => {
             const options = {
                 hostname: 'discord.com',
@@ -131,7 +131,8 @@ class client extends EventEmitter {
                 method,
                 headers: {
                     'Authorization': `Bot ${this.token}`,
-                    'Content-Type': 'application/json'
+                    'Content-Type': 'application/json',
+                    ...extraHeaders
                 }
             }
 
@@ -140,13 +141,18 @@ class client extends EventEmitter {
                 res.on('data', chunk => data += chunk)
                 res.on('end', () => {
                     try {
-                        const parsed = data ? JSON.parse(data) : null
-                        if (parsed?.code || parsed?.errors) {
+                        if (!data) return resolve(null)
+                        if (!data.startsWith('{') && !data.startsWith('[')) {
+                            return resolve({ code: res.statusCode, message: data })
+                        }
+                        const parsed = JSON.parse(data)
+                        const ignoreCodes = [50007]
+                        if ((parsed?.code || parsed?.errors) && !ignoreCodes.includes(parsed?.code)) {
                             console.error('Discord API error:', method, path, JSON.stringify(parsed, null, 2))
                         }
                         resolve(parsed)
                     } catch (e) {
-                        reject(e)
+                        resolve({ code: res.statusCode, message: data, parseError: true })
                     }
                 })
             })
@@ -211,6 +217,26 @@ class client extends EventEmitter {
 
     setNickname(guildId, userId, nick) {
         return this.request('PATCH', `/guilds/${guildId}/members/${userId}`, { nick })
+    }
+
+    kick(guildId, userId, reason = null) {
+        const headers = reason ? { 'X-Audit-Log-Reason': reason } : {}
+        return this.request('DELETE', `/guilds/${guildId}/members/${userId}`, null, headers)
+    }
+
+    ban(guildId, userId, reason = null, deleteSeconds = 0) {
+        const body = {}
+        if (deleteSeconds) body.delete_message_seconds = deleteSeconds
+        return this.request('PUT', `/guilds/${guildId}/bans/${userId}`, body, reason ? { 'X-Audit-Log-Reason': reason } : {})
+    }
+
+    unban(guildId, userId) {
+        return this.request('DELETE', `/guilds/${guildId}/bans/${userId}`)
+    }
+
+    timeout(guildId, userId, until, reason = null) {
+        const body = { communication_disabled_until: until }
+        return this.request('PATCH', `/guilds/${guildId}/members/${userId}`, body, reason ? { 'X-Audit-Log-Reason': reason } : {})
     }
 }
 

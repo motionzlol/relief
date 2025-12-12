@@ -5,10 +5,10 @@ const { container, text } = require('../../../api/components')
 
 module.exports = {
     name: 'nick',
-    description: 'change a user\'s nickname',
+    description: 'Change a user\'s nickname.',
     options: [
-        option('user', 'user to modify', option.user, true),
-        option('nickname', 'new nickname (leave empty to reset)', option.string, false)
+        option('user', 'User to modify.', option.user, true),
+        option('nickname', 'New nickname (leave empty to reset).', option.string, false)
     ],
     run: async ctx => {
         if (!ctx.guildId) {
@@ -27,22 +27,22 @@ module.exports = {
         }
 
         if (!targetId) {
-            return ctx.reply('usage: `nick <@user> [nickname]`')
+            return ctx.reply('Usage: `nick <@user> [nickname]`')
         }
 
         const result = await ctx.bot.setNickname(ctx.guildId, targetId, nickname || null).catch(e => e)
 
         if (result?.code) {
-            return ctx.reply('failed to change nickname')
+            return ctx.reply('Failed to change nickname.')
         }
 
         const msg = nickname 
-            ? `changed <@${targetId}>'s nickname to **${nickname}**`
-            : `reset <@${targetId}>'s nickname`
+            ? `Changed <@${targetId}>'s nickname to **${nickname}**.`
+            : `Reset <@${targetId}>'s nickname.`
 
         ctx.reply({
             components: [
-                container([text(msg)], { color: 0x2b2d31 })
+                container([text(msg)], { color: 0xf49cb4 })
             ],
             flags: 32768
         }).catch(e => console.error('nick error:', e))

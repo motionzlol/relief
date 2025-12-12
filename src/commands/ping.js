@@ -1,11 +1,11 @@
 module.exports = {
     name: 'ping',
-    description: 'check bot latency',
+    description: 'Check bot latency.',
     run: ctx => {
         const start = Date.now()
-        ctx.reply('pong').then(() => {
+        ctx.reply('Pong.').then(() => {
             const latency = Date.now() - start
-            ctx.edit(`pong \`${latency}ms\``)
+            ctx.edit(`Pong. \`${latency}ms\``)
         })
     }
 }

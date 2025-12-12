@@ -1,5 +1,7 @@
 const PERMISSIONS = {
     ADMINISTRATOR: 0x8n,
+    KICK_MEMBERS: 0x2n,
+    BAN_MEMBERS: 0x4n,
     MANAGE_GUILD: 0x20n,
     MANAGE_ROLES: 0x10000000n,
     MANAGE_NICKNAMES: 0x8000000n,
@@ -30,10 +32,13 @@ function fromMessage(bot, msg, args) {
         guildId: msg.guild_id,
         channelId: msg.channel_id,
         userId: msg.author.id,
+        member: msg.member,
         permissions: perms,
         hasPermission: flag => hasPermission(perms, flag),
         isSlash: false,
         getOption: idx => args[idx] || null,
+        referencedMessage: msg.referenced_message || null,
+        messageReference: msg.message_reference || null,
         reply: content => {
             return bot.send(msg.channel_id, content).then(sent => {
                 lastMessageId = sent.id

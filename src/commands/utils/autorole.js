@@ -10,14 +10,14 @@ function buildAutoroleEmbed(roleId, guildId) {
         return {
             components: [
                 container([
-                    text(`## autorole`),
+                    text(`## Autorole`),
                     separator({ spacing: separator.small }),
-                    text(`new members will receive <@&${roleId}>`),
+                    text(`New members will receive the configured role.`),
                     separator({ divider: false, spacing: separator.small }),
-                    text(`-# use \`/autorole\` to change or disable`)
-                ], { color: 0x2b2d31 }),
+                    text(`-# Use \`/autorole\` to change or disable.`)
+                ], { color: 0xf49cb4 }),
                 row([
-                    button({ label: 'disable', style: button.secondary, id: `autorole_disable_${guildId}` })
+                    button({ label: 'Disable', style: button.secondary, id: `autorole_disable_${guildId}` })
                 ])
             ],
             flags: 32768
@@ -27,12 +27,12 @@ function buildAutoroleEmbed(roleId, guildId) {
     return {
         components: [
             container([
-                text(`## autorole`),
+                text(`## Autorole`),
                 separator({ spacing: separator.small }),
-                text(`automatically assign a role to new members`),
+                text(`Automatically assign a role to new members.`),
                 separator({ divider: false, spacing: separator.small }),
-                text(`**status:** disabled\n\n-# use \`/autorole <role>\` to enable`)
-            ], { color: 0x2b2d31 })
+                text(`**Status:** Disabled\n\n-# Use \`/autorole <role>\` to enable.`)
+            ], { color: 0xf49cb4 })
         ],
         flags: 32768
     }
@@ -48,12 +48,12 @@ registerComponent('autorole_disable_', async (bot, interaction, customId) => {
         data: {
             components: [
                 container([
-                    text(`## autorole`),
+                    text(`## Autorole`),
                     separator({ spacing: separator.small }),
-                    text(`autorole has been disabled`),
+                    text(`Autorole has been disabled.`),
                     separator({ divider: false, spacing: separator.small }),
-                    text(`-# use \`/autorole <role>\` to enable`)
-                ], { color: 0x2b2d31 })
+                    text(`-# Use \`/autorole <role>\` to enable.`)
+                ], { color: 0xf49cb4 })
             ],
             flags: 32768
         }
@@ -62,9 +62,9 @@ registerComponent('autorole_disable_', async (bot, interaction, customId) => {
 
 module.exports = {
     name: 'autorole',
-    description: 'set a role to give new members',
+    description: 'Set a role to give new members.',
     options: [
-        option('role', 'role to assign (leave empty to view current)', option.role, false)
+        option('role', 'Role to assign (leave empty to view current).', option.role, false)
     ],
     run: async ctx => {
         if (!ctx.guildId) {
@@ -88,7 +88,7 @@ module.exports = {
         const targetRole = roles.find(r => r.id === roleId || r.name.toLowerCase() === roleName)
 
         if (!targetRole) {
-            return ctx.reply('role not found')
+            return ctx.reply('Role not found.')
         }
 
         await server.setAutorole(ctx.guildId, targetRole.id)

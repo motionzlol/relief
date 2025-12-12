@@ -34,4 +34,10 @@ async function close() {
     }
 }
 
-module.exports = { connect, user, server, close }
+async function listServers() {
+    if (!client) return []
+    const collections = await client.db('servers').listCollections().toArray()
+    return collections.map(c => c.name)
+}
+
+module.exports = { connect, user, server, close, listServers }

@@ -2,7 +2,7 @@ const { container, section, text, separator, row, button, thumbnail } = require(
 
 module.exports = {
     name: 'about',
-    description: 'information about relief',
+    description: 'Information about Relief.',
     run: ctx => {
         const avatar = `https://cdn.discordapp.com/avatars/${ctx.bot.user.id}/${ctx.bot.user.avatar}.png`
 
@@ -10,14 +10,14 @@ module.exports = {
             components: [
                 container([
                     section(
-                        [text('## relief\nmade for managing community servers\n\n> levelling\n> moderation\n> fun commands\n> custom prefixes')],
+                        [text('## Relief\nMade for managing community servers.\n\n> Levelling\n> Moderation\n> Fun commands\n> Custom prefixes')],
                         thumbnail(avatar)
                     ),
                     separator(),
                     row([
-                        button({ label: 'support', style: button.link, url: 'https://discord.gg/byaRQxhJY4' })
+                        button({ label: 'Support', style: button.link, url: 'https://discord.gg/byaRQxhJY4' })
                     ])
-                ], { color: 0x2b2d31 })
+                ], { color: 0xf49cb4 })
             ],
             flags: 32768
         })

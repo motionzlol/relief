@@ -1,13 +1,16 @@
-const { container, text, separator, section, thumbnail } = require('../../../api/components')
+const { container, text, section, thumbnail } = require('../../../api/components')
 const { error } = require('../../../utils/errors')
 
 function snowflakeToDate(id) {
     return new Date(Number(BigInt(id) >> 22n) + 1420070400000)
 }
 
+const verificationLevels = ['None', 'Low', 'Medium', 'High', 'Very High']
+const boostTiers = ['None', 'Tier 1', 'Tier 2', 'Tier 3']
+
 module.exports = {
     name: 'serverinfo',
-    description: 'view server information',
+    description: 'View server information.',
     run: async ctx => {
         if (!ctx.guildId) {
             return error(ctx, 'serverOnly')
@@ -16,7 +19,7 @@ module.exports = {
         const guild = await ctx.bot.getGuild(ctx.guildId).catch(() => null)
 
         if (!guild) {
-            return ctx.reply('failed to fetch server info')
+            return ctx.reply('Failed to fetch server info.')
         }
 
         const created = snowflakeToDate(guild.id)
@@ -25,20 +28,33 @@ module.exports = {
             ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=256`
             : null
 
-        const info = [
-            `**id:** ${guild.id}`,
-            `**owner:** <@${guild.owner_id}>`,
-            `**created:** <t:${createdTs}:R>`,
-            `**members:** ${guild.approximate_member_count || '?'}`,
-            `**boosts:** ${guild.premium_subscription_count || 0}`
+        const general = [
+            `> ID: ${guild.id}`,
+            `> Owner: <@${guild.owner_id}>`,
+            `> Created: <t:${createdTs}:R>`
         ].join('\n')
 
+        const stats = [
+            `> Members: ${guild.approximate_member_count || '?'}`,
+            `> Online: ${guild.approximate_presence_count || '?'}`,
+            `> Roles: ${guild.roles?.length || '?'}`,
+            `> Emojis: ${guild.emojis?.length || '?'}`
+        ].join('\n')
+
+        const boosts = [
+            `> Level: ${boostTiers[guild.premium_tier] || 'None'}`,
+            `> Boosts: ${guild.premium_subscription_count || 0}`,
+            `> Verification: ${verificationLevels[guild.verification_level] || 'Unknown'}`
+        ].join('\n')
+
+        const content = `## ${guild.name}\n\n**General**\n${general}\n\n**Stats**\n${stats}\n\n**Boosts**\n${boosts}`
+
         const components = icon
-            ? [section([text(`## ${guild.name}\n${info}`)], thumbnail(icon))]
-            : [text(`## ${guild.name}\n${info}`)]
+            ? [section([text(content)], thumbnail(icon))]
+            : [text(content)]
 
         ctx.reply({
-            components: [container(components, { color: 0x2b2d31 })],
+            components: [container(components, { color: 0xf49cb4 })],
             flags: 32768
         }).catch(e => console.error('serverinfo error:', e))
     }
