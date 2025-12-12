@@ -110,6 +110,9 @@ class client extends EventEmitter {
             case 'MESSAGE_CREATE':
                 this.emit('message', data)
                 break
+            case 'INTERACTION_CREATE':
+                this.emit('interaction', data)
+                break
             default:
                 this.emit(name.toLowerCase(), data)
         }
@@ -153,6 +156,31 @@ class client extends EventEmitter {
     send(channelId, content) {
         const body = typeof content === 'string' ? { content } : content
         return this.request('POST', `/channels/${channelId}/messages`, body)
+    }
+
+    reply(interaction, content, ephemeral = false) {
+        const body = typeof content === 'string' ? { content } : content
+        if (ephemeral) body.flags = 64
+        return this.request('POST', `/interactions/${interaction.id}/${interaction.token}/callback`, {
+            type: 4,
+            data: body
+        })
+    }
+
+    defer(interaction, ephemeral = false) {
+        return this.request('POST', `/interactions/${interaction.id}/${interaction.token}/callback`, {
+            type: 5,
+            data: ephemeral ? { flags: 64 } : {}
+        })
+    }
+
+    followup(interaction, content) {
+        const body = typeof content === 'string' ? { content } : content
+        return this.request('POST', `/webhooks/${this.user.id}/${interaction.token}`, body)
+    }
+
+    getGuild(guildId) {
+        return this.request('GET', `/guilds/${guildId}`)
     }
 }
 

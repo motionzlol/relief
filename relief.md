@@ -13,6 +13,12 @@ no corporate grammar, no stupid corporate logo, just a bot that fits the aesthet
 - simple responses
 - no bloat
 
+## about
+made for mangaing community servers
+levelling
+moderation
+fun commands
+
 ## structure
 
 - `src/` - main bot source code

@@ -1,11 +1,12 @@
 const commands = require('../commands')
-const db = require('../../utils/db')
+const { user, server } = require('../../handlers/database')
+const { fromMessage } = require('../../utils/context')
 
 module.exports = async (bot, msg, defaultPrefix) => {
     if (msg.author.bot) return
 
-    const userData = await db.user(msg.author.id)?.findOne({ _id: 'settings' })
-    const serverData = msg.guild_id ? await db.server(msg.guild_id)?.findOne({ _id: 'settings' }) : null
+    const userData = await user.getSettings(msg.author.id)
+    const serverData = msg.guild_id ? await server.getSettings(msg.guild_id) : null
 
     const selfPrefix = userData?.prefix
     const serverPrefix = serverData?.prefix || defaultPrefix
@@ -29,5 +30,5 @@ module.exports = async (bot, msg, defaultPrefix) => {
     const name = args.shift().toLowerCase()
     const cmd = commands.get(name)
 
-    if (cmd) cmd.run(bot, msg, args)
+    if (cmd) cmd.run(fromMessage(bot, msg, args))
 }

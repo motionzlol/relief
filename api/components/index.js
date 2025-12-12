@@ -4,5 +4,7 @@ module.exports = {
     text: require('./text'),
     button: require('./button'),
     separator: require('./separator'),
-    media: require('./media')
+    media: require('./media'),
+    row: require('./row'),
+    thumbnail: require('./thumbnail')
 }

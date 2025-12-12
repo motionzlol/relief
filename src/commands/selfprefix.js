@@ -1,22 +1,21 @@
-const db = require('../../utils/db')
+const { user } = require('../../handlers/database')
+const { option } = require('../../api/slash')
 
 module.exports = {
     name: 'selfprefix',
     description: 'set your personal prefix',
-    run: async (bot, msg, args) => {
-        const newPrefix = args[0]
+    options: [
+        option('prefix', 'new prefix to set', option.string, false)
+    ],
+    run: async ctx => {
+        const newPrefix = ctx.getOption('prefix')
         if (!newPrefix) {
-            const data = await db.user(msg.author.id).findOne({ _id: 'settings' })
+            const data = await user.getSettings(ctx.userId)
             const current = data?.prefix || null
-            return bot.send(msg.channel_id, current ? `your prefix: \`${current}\`` : 'you have no self prefix set')
+            return ctx.reply(current ? `your prefix: \`${current}\`` : 'you have no self prefix set')
         }
 
-        await db.user(msg.author.id).updateOne(
-            { _id: 'settings' },
-            { $set: { prefix: newPrefix } },
-            { upsert: true }
-        )
-
-        bot.send(msg.channel_id, `your prefix set to \`${newPrefix}\``)
+        await user.setPrefix(ctx.userId, newPrefix)
+        ctx.reply(`your prefix set to \`${newPrefix}\``)
     }
 }

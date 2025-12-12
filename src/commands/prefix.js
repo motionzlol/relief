@@ -1,26 +1,30 @@
-const db = require('../../utils/db')
+const { server } = require('../../handlers/database')
+const { option } = require('../../api/slash')
+const { PERMISSIONS, canModerate } = require('../../utils/context')
 
 module.exports = {
     name: 'prefix',
     description: 'set server prefix',
-    run: async (bot, msg, args) => {
-        if (!msg.guild_id) {
-            return bot.send(msg.channel_id, 'this command only works in servers')
+    options: [
+        option('prefix', 'new prefix to set', option.string, false)
+    ],
+    run: async ctx => {
+        if (!ctx.guildId) {
+            return ctx.reply('this command only works in servers')
         }
 
-        const newPrefix = args[0]
+        const newPrefix = ctx.getOption('prefix')
         if (!newPrefix) {
-            const data = await db.server(msg.guild_id).findOne({ _id: 'settings' })
+            const data = await server.getSettings(ctx.guildId)
             const current = data?.prefix || ','
-            return bot.send(msg.channel_id, `current prefix: \`${current}\``)
+            return ctx.reply(`current prefix: \`${current}\``)
         }
 
-        await db.server(msg.guild_id).updateOne(
-            { _id: 'settings' },
-            { $set: { prefix: newPrefix } },
-            { upsert: true }
-        )
+        if (!await canModerate(ctx, PERMISSIONS.MANAGE_GUILD)) {
+            return ctx.reply('you need manage server permission to change the prefix')
+        }
 
-        bot.send(msg.channel_id, `prefix set to \`${newPrefix}\``)
+        await server.setPrefix(ctx.guildId, newPrefix)
+        ctx.reply(`prefix set to \`${newPrefix}\``)
     }
 }
