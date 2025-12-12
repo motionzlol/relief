@@ -1,0 +1,16 @@
+{
+  "name": "relief",
+  "version": "1.0.0",
+  "description": "a discord bot that just fits the aesthetic",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "mongodb": "^7.0.0"
+  }
+}

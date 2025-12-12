@@ -1,0 +1,159 @@
+const https = require('https')
+const { EventEmitter } = require('events')
+const websocket = require('../utils/websocket')
+
+class client extends EventEmitter {
+    constructor(token) {
+        super()
+        this.token = token
+        this.ws = null
+        this.heartbeatInterval = null
+        this.sequence = null
+        this.sessionId = null
+        this.user = null
+    }
+
+    login() {
+        return new Promise((resolve, reject) => {
+            this.getGateway()
+                .then(url => this.connectWebSocket(url))
+                .then(() => resolve(this))
+                .catch(reject)
+        })
+    }
+
+    getGateway() {
+        return new Promise((resolve, reject) => {
+            const req = https.request({
+                hostname: 'discord.com',
+                path: '/api/v10/gateway',
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bot ${this.token}`
+                }
+            }, res => {
+                let data = ''
+                res.on('data', chunk => data += chunk)
+                res.on('end', () => {
+                    try {
+                        const json = JSON.parse(data)
+                        resolve(json.url)
+                    } catch (e) {
+                        reject(e)
+                    }
+                })
+            })
+            req.on('error', reject)
+            req.end()
+        })
+    }
+
+    connectWebSocket(url) {
+        return new Promise((resolve, reject) => {
+            this.ws = new websocket(`${url}/?v=10&encoding=json`)
+
+            this.ws.on('open', () => resolve())
+            this.ws.on('error', reject)
+            this.ws.on('message', raw => this.handleMessage(JSON.parse(raw)))
+            this.ws.on('close', code => this.handleClose(code))
+
+            this.ws.connect()
+        })
+    }
+
+    handleMessage(payload) {
+        const { op, d, s, t } = payload
+
+        if (s) this.sequence = s
+
+        switch (op) {
+            case 10:
+                this.startHeartbeat(d.heartbeat_interval)
+                this.identify()
+                break
+            case 11:
+                break
+            case 0:
+                this.handleDispatch(t, d)
+                break
+        }
+    }
+
+    startHeartbeat(interval) {
+        this.heartbeatInterval = setInterval(() => {
+            this.ws.send(JSON.stringify({ op: 1, d: this.sequence }))
+        }, interval)
+    }
+
+    identify() {
+        this.ws.send(JSON.stringify({
+            op: 2,
+            d: {
+                token: this.token,
+                intents: 33281,
+                properties: {
+                    os: process.platform,
+                    browser: 'relief',
+                    device: 'relief'
+                }
+            }
+        }))
+    }
+
+    handleDispatch(name, data) {
+        switch (name) {
+            case 'READY':
+                this.sessionId = data.session_id
+                this.user = data.user
+                this.emit('ready')
+                break
+            case 'MESSAGE_CREATE':
+                this.emit('message', data)
+                break
+            default:
+                this.emit(name.toLowerCase(), data)
+        }
+    }
+
+    handleClose(code) {
+        clearInterval(this.heartbeatInterval)
+        this.emit('close', code)
+    }
+
+    request(method, path, body = null) {
+        return new Promise((resolve, reject) => {
+            const options = {
+                hostname: 'discord.com',
+                path: `/api/v10${path}`,
+                method,
+                headers: {
+                    'Authorization': `Bot ${this.token}`,
+                    'Content-Type': 'application/json'
+                }
+            }
+
+            const req = https.request(options, res => {
+                let data = ''
+                res.on('data', chunk => data += chunk)
+                res.on('end', () => {
+                    try {
+                        resolve(data ? JSON.parse(data) : null)
+                    } catch (e) {
+                        reject(e)
+                    }
+                })
+            })
+
+            req.on('error', reject)
+            if (body) req.write(JSON.stringify(body))
+            req.end()
+        })
+    }
+
+    send(channelId, content) {
+        const body = typeof content === 'string' ? { content } : content
+        return this.request('POST', `/channels/${channelId}/messages`, body)
+    }
+}
+
+module.exports = client
