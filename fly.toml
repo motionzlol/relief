@@ -1,0 +1,12 @@
+app = "relief-bot"
+primary_region = "lhr"
+
+[build]
+
+[env]
+  NODE_ENV = "production"
+
+[[vm]]
+  memory = "256mb"
+  cpu_kind = "shared"
+  cpus = 1
