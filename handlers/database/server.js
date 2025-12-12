@@ -58,4 +58,17 @@ async function updateCase(serverId, caseId, updates) {
     return data.cases[idx]
 }
 
-module.exports = { getSettings, setPrefix, getCases, getCase, addCase, updateCase }
+async function setAutorole(serverId, roleId) {
+    return db.server(serverId).updateOne(
+        { _id: 'settings' },
+        { $set: { autorole: roleId } },
+        { upsert: true }
+    )
+}
+
+async function getAutorole(serverId) {
+    const data = await getSettings(serverId)
+    return data?.autorole || null
+}
+
+module.exports = { getSettings, setPrefix, getCases, getCase, addCase, updateCase, setAutorole, getAutorole }

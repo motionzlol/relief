@@ -90,7 +90,7 @@ class client extends EventEmitter {
             op: 2,
             d: {
                 token: this.token,
-                intents: 33281,
+                intents: 33283,
                 properties: {
                     os: process.platform,
                     browser: 'relief',
@@ -186,7 +186,31 @@ class client extends EventEmitter {
     }
 
     getGuild(guildId) {
-        return this.request('GET', `/guilds/${guildId}`)
+        return this.request('GET', `/guilds/${guildId}?with_counts=true`)
+    }
+
+    getGuildMember(guildId, userId) {
+        return this.request('GET', `/guilds/${guildId}/members/${userId}`)
+    }
+
+    getUser(userId) {
+        return this.request('GET', `/users/${userId}`)
+    }
+
+    getGuildRoles(guildId) {
+        return this.request('GET', `/guilds/${guildId}/roles`)
+    }
+
+    addRole(guildId, userId, roleId) {
+        return this.request('PUT', `/guilds/${guildId}/members/${userId}/roles/${roleId}`)
+    }
+
+    removeRole(guildId, userId, roleId) {
+        return this.request('DELETE', `/guilds/${guildId}/members/${userId}/roles/${roleId}`)
+    }
+
+    setNickname(guildId, userId, nick) {
+        return this.request('PATCH', `/guilds/${guildId}/members/${userId}`, { nick })
     }
 }
 
