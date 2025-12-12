@@ -10,7 +10,9 @@ class client extends EventEmitter {
         this.heartbeatInterval = null
         this.sequence = null
         this.sessionId = null
+        this.resumeUrl = null
         this.user = null
+        this.reconnecting = false
     }
 
     login() {
@@ -104,8 +106,12 @@ class client extends EventEmitter {
         switch (name) {
             case 'READY':
                 this.sessionId = data.session_id
+                this.resumeUrl = data.resume_gateway_url
                 this.user = data.user
                 this.emit('ready')
+                break
+            case 'RESUMED':
+                this.emit('resumed')
                 break
             case 'MESSAGE_CREATE':
                 this.emit('message', data)
@@ -120,7 +126,59 @@ class client extends EventEmitter {
 
     handleClose(code) {
         clearInterval(this.heartbeatInterval)
+        this.heartbeatInterval = null
         this.emit('close', code)
+
+        const noReconnect = [4004, 4010, 4011, 4012, 4013, 4014]
+        if (noReconnect.includes(code)) {
+            console.error('Fatal close code, not reconnecting:', code)
+            return
+        }
+
+        if (!this.reconnecting) {
+            this.reconnecting = true
+            console.log('Connection closed, reconnecting in 5s...')
+            setTimeout(() => this.reconnect(), 5000)
+        }
+    }
+
+    async reconnect() {
+        try {
+            if (this.sessionId && this.resumeUrl) {
+                await this.resume()
+            } else {
+                await this.login()
+            }
+            this.reconnecting = false
+            console.log('Reconnected successfully')
+        } catch (e) {
+            console.error('Reconnect failed, retrying in 10s...', e.message)
+            setTimeout(() => this.reconnect(), 10000)
+        }
+    }
+
+    resume() {
+        return new Promise((resolve, reject) => {
+            const url = this.resumeUrl || 'wss://gateway.discord.gg'
+            this.ws = new websocket(`${url}/?v=10&encoding=json`)
+
+            this.ws.on('open', () => {
+                this.ws.send(JSON.stringify({
+                    op: 6,
+                    d: {
+                        token: this.token,
+                        session_id: this.sessionId,
+                        seq: this.sequence
+                    }
+                }))
+                resolve()
+            })
+            this.ws.on('error', reject)
+            this.ws.on('message', raw => this.handleMessage(JSON.parse(raw)))
+            this.ws.on('close', code => this.handleClose(code))
+
+            this.ws.connect()
+        })
     }
 
     request(method, path, body = null, extraHeaders = {}) {
