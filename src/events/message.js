@@ -5,6 +5,10 @@ const { fromMessage } = require('../../utils/context')
 module.exports = async (bot, msg, defaultPrefix) => {
     if (msg.author.bot) return
 
+    if (msg.guild_id) {
+        user.incrementMessages(msg.author.id, msg.guild_id).catch(() => {})
+    }
+
     const userData = await user.getSettings(msg.author.id)
     const serverData = msg.guild_id ? await server.getSettings(msg.guild_id) : null
 
