@@ -8,7 +8,7 @@ module.exports = {
         option('prefix', 'New prefix to set.', option.string, false)
     ],
     run: async ctx => {
-        const newPrefix = ctx.getOption('prefix')
+        const newPrefix = ctx.getOption('prefix') || ctx.args[0]
         if (!newPrefix) {
             const data = await user.getSettings(ctx.userId)
             const current = data?.prefix || null
