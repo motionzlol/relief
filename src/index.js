@@ -1,25 +1,18 @@
-const path = require('path')
-const env = require('../utils/env')
-const db = require('../utils/db')
-const client = require('../api/client')
-const events = require('./events')
-const dm = require('../handlers/dm')
-const tempbans = require('../handlers/tempbans')
+const Client = require('../api/client')
+const { token } = require('../handlers/config')
+const ready = require('./events/ready')
+const interaction = require('./events/interaction')
+const message = require('./events/message')
+const messageDelete = require('./events/messageDelete')
+const commands = require('./commands')
 
-env.load(path.join(__dirname, '.env'))
+commands.load()
 
-const prefix = ','
-const bot = new client(process.env.token)
+const bot = new Client(token)
 
-dm.init(bot)
-tempbans.init(bot)
-events(bot, prefix)
+bot.on('ready', () => ready(bot))
+bot.on('interaction', data => interaction(bot, data))
+bot.on('message', data => message(bot, data))
+bot.on('message_delete', data => messageDelete(bot, data))
 
-bot.on('error', err => console.log('error:', err))
-bot.on('close', code => console.log('closed:', code))
-
-db.connect().then(() => {
-    bot.login()
-        .then(() => console.log('connected to gateway'))
-        .catch(err => console.log('login failed:', err))
-})
+bot.login().catch(console.error)

@@ -71,4 +71,30 @@ async function getAutorole(serverId) {
     return data?.autorole || null
 }
 
-module.exports = { getSettings, setPrefix, getCases, getCase, addCase, updateCase, setAutorole, getAutorole }
+async function getMessages(serverId) {
+    return db.server(serverId)?.findOne({ _id: 'messages' })
+}
+
+async function incrementMessages(serverId) {
+    const today = new Date().toISOString().split('T')[0]
+    const col = db.server(serverId)
+    if (!col) return null
+
+    const doc = await col.findOne({ _id: 'messages' })
+    const currentDay = doc?.today_date
+
+    if (currentDay === today) {
+        return col.updateOne(
+            { _id: 'messages' },
+            { $inc: { total: 1, today: 1 } }
+        )
+    } else {
+        return col.updateOne(
+            { _id: 'messages' },
+            { $set: { today: 1, today_date: today }, $inc: { total: 1 } },
+            { upsert: true }
+        )
+    }
+}
+
+module.exports = { getSettings, setPrefix, getCases, getCase, addCase, updateCase, setAutorole, getAutorole, getMessages, incrementMessages }

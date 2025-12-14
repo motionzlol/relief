@@ -1,81 +1,53 @@
-const { option } = require('../../../api/slash')
-const { PERMISSIONS, canModerate } = require('../../../utils/context')
-const { error } = require('../../../utils/errors')
+const { container, text } = require('../../../api/components')
+const { color } = require('../../../handlers/config')
 const cases = require('../../../handlers/cases')
-const { container, text, separator } = require('../../../api/components')
+const { canTimeout } = require('../../../utils/permissions')
 
 module.exports = {
     name: 'unmute',
+    aliases: ['um', 'untimeout', 'uto'],
     description: 'Remove timeout from a user.',
-    options: [
-        option('user', 'User to unmute.', option.user, true),
-        option('reason', 'Reason for unmute.', option.string, false)
-    ],
-    run: async ctx => {
-        if (!ctx.guildId) {
-            return error(ctx, 'serverOnly')
-        }
 
-        if (!await canModerate(ctx, PERMISSIONS.TIMEOUT_MEMBERS)) {
-            return error(ctx, 'noPermission')
-        }
+    async execute(ctx) {
+        if (!ctx.guildId) return ctx.reply('This command can only be used in a server.')
+        if (!canTimeout(await ctx.getPermissions())) return ctx.reply('You need the Moderate Members permission.')
 
-        const targetId = ctx.getOption('user') || ctx.args[0]
-        if (!targetId) {
-            return ctx.reply('Usage: `unmute <@user> [reason]`')
-        }
+        const reply = ctx.message?.referenced_message
+        let targetId = null
+        let reason = null
 
-        const userId = targetId.replace(/[<@!>]/g, '')
-        if (!userId || !/^\d+$/.test(userId)) {
-            return ctx.reply('Usage: `unmute <@user> [reason]`')
-        }
-
-        let reason
-        if (ctx.isSlash) {
-            reason = ctx.getOption('reason') || null
+        if (reply) {
+            targetId = reply.author.id
+            reason = ctx.args.join(' ') || null
         } else {
+            const mention = ctx.args[0]
+            if (!mention) return ctx.reply('Please mention a user or reply to their message.')
+            targetId = mention.replace(/[<@!>]/g, '')
             reason = ctx.args.slice(1).join(' ') || null
         }
 
-        const result = await ctx.bot.timeout(ctx.guildId, userId, null, reason).catch(e => e)
+        if (!/^\d+$/.test(targetId)) return ctx.reply('Invalid user.')
 
-        if (result?.code) {
-            return ctx.reply('Failed to unmute user.')
-        }
+        const target = await ctx.bot.getUser(targetId).catch(() => null)
+        if (!target || target.code) return ctx.reply('User not found.')
 
-        const targetUser = await ctx.bot.getUser(userId).catch(() => null)
-        const displayName = targetUser?.global_name || targetUser?.username || userId
-        const username = targetUser?.username || userId
-        const userDisplay = targetUser?.global_name ? `${displayName} (${username})` : username
+        const result = await ctx.bot.timeout(ctx.guildId, targetId, null, reason)
+        if (result?.code) return ctx.reply('Failed to remove timeout. Check permissions.')
 
-        try {
-            await cases.create(ctx.guildId, {
-                type: 'unmute',
-                userId,
-                moderatorId: ctx.userId,
-                reason
-            }, false)
-        } catch (e) {
-            console.error('unmute case create error:', e)
-        }
+        const caseData = await cases.create(ctx.guildId, {
+            type: 'unmute',
+            userId: targetId,
+            moderatorId: ctx.userId,
+            reason
+        }, true, ctx.channelId)
 
-        const modUser = await ctx.bot.getUser(ctx.userId).catch(() => null)
-        const modDisplayName = modUser?.global_name || modUser?.username || ctx.userId
-        const modUsername = modUser?.username || ctx.userId
-        const modDisplay = modUser?.global_name ? `${modDisplayName} (${modUsername})` : modUsername
+        let content = `### Timeout removed from ${target.username}`
+        if (reason) content += `\n${reason}`
+        content += `\n-# Case \`${caseData.id}\``
 
-        let details = `**Reason:** ${reason || 'No reason provided.'}`
-        details += `\n**Responsible User:** ${modDisplay}`
-
-        ctx.reply({
-            components: [
-                container([
-                    text(`## Unmuted ${userDisplay}`),
-                    separator({ divider: false, spacing: separator.small }),
-                    text(details)
-                ], { color: 0xf49cb4 })
-            ],
+        await ctx.reply({
+            components: [container([text(content)], { color })],
             flags: 32768
-        }).catch(e => console.error('unmute reply error:', e))
+        })
     }
 }

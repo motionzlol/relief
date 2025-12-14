@@ -38,4 +38,35 @@ async function incrementMessages(userId, guildId) {
     }
 }
 
-module.exports = { getSettings, setPrefix, getMessages, incrementMessages }
+async function setAfk(userId, data, guildId = null) {
+    if (guildId) {
+        return db.user(userId).updateOne(
+            { _id: `afk:${guildId}` },
+            { $set: data },
+            { upsert: true }
+        )
+    }
+    return db.user(userId).updateOne(
+        { _id: 'settings' },
+        { $set: { afk: data } },
+        { upsert: true }
+    )
+}
+
+async function getGuildAfk(userId, guildId) {
+    const doc = await db.user(userId)?.findOne({ _id: `afk:${guildId}` })
+    return doc || null
+}
+
+async function removeAfk(userId) {
+    return db.user(userId).updateOne(
+        { _id: 'settings' },
+        { $unset: { afk: '' } }
+    )
+}
+
+async function removeGuildAfk(userId, guildId) {
+    return db.user(userId).deleteOne({ _id: `afk:${guildId}` })
+}
+
+module.exports = { getSettings, setPrefix, getMessages, incrementMessages, setAfk, getGuildAfk, removeAfk, removeGuildAfk }

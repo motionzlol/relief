@@ -2,6 +2,12 @@ const https = require('https')
 const { EventEmitter } = require('events')
 const websocket = require('../utils/websocket')
 
+const agent = new https.Agent({
+    keepAlive: true,
+    maxSockets: 10,
+    keepAliveMsecs: 30000
+})
+
 class client extends EventEmitter {
     constructor(token) {
         super()
@@ -92,7 +98,7 @@ class client extends EventEmitter {
             op: 2,
             d: {
                 token: this.token,
-                intents: 33283,
+                intents: 33281 | 32768,
                 properties: {
                     os: process.platform,
                     browser: 'relief',
@@ -183,15 +189,18 @@ class client extends EventEmitter {
 
     request(method, path, body = null, extraHeaders = {}) {
         return new Promise((resolve, reject) => {
+            const headers = {
+                'Authorization': `Bot ${this.token}`,
+                ...extraHeaders
+            }
+            if (body) headers['Content-Type'] = 'application/json'
+
             const options = {
                 hostname: 'discord.com',
                 path: `/api/v10${path}`,
                 method,
-                headers: {
-                    'Authorization': `Bot ${this.token}`,
-                    'Content-Type': 'application/json',
-                    ...extraHeaders
-                }
+                agent,
+                headers
             }
 
             const req = https.request(options, res => {
@@ -223,7 +232,80 @@ class client extends EventEmitter {
 
     send(channelId, content) {
         const body = typeof content === 'string' ? { content } : content
+        if (body.files?.length) {
+            console.log('Sending with files:', body.files.map(f => f.name))
+            return this.sendWithFiles(channelId, body)
+        }
         return this.request('POST', `/channels/${channelId}/messages`, body)
+    }
+
+    sendWithFiles(channelId, content) {
+        return new Promise((resolve, reject) => {
+            const boundary = '----Relief' + Date.now().toString(16)
+            const files = content.files || []
+            delete content.files
+
+            const parts = []
+
+            const attachments = files.map((f, i) => ({ id: i, filename: f.name }))
+            content.attachments = attachments
+
+            parts.push(
+                `--${boundary}\r\n`,
+                'Content-Disposition: form-data; name="payload_json"\r\n',
+                'Content-Type: application/json\r\n\r\n',
+                JSON.stringify(content),
+                '\r\n'
+            )
+
+            files.forEach((file, i) => {
+                parts.push(
+                    `--${boundary}\r\n`,
+                    `Content-Disposition: form-data; name="files[${i}]"; filename="${file.name}"\r\n`,
+                    'Content-Type: image/png\r\n\r\n'
+                )
+                parts.push(file.data)
+                parts.push('\r\n')
+            })
+
+            parts.push(`--${boundary}--\r\n`)
+
+            const buffers = parts.map(p => Buffer.isBuffer(p) ? p : Buffer.from(p))
+            const body = Buffer.concat(buffers)
+
+            const options = {
+                hostname: 'discord.com',
+                path: `/api/v10/channels/${channelId}/messages`,
+                method: 'POST',
+                agent,
+                headers: {
+                    'Authorization': `Bot ${this.token}`,
+                    'Content-Type': `multipart/form-data; boundary=${boundary}`,
+                    'Content-Length': body.length
+                }
+            }
+
+            const req = https.request(options, res => {
+                let data = ''
+                res.on('data', chunk => data += chunk)
+                res.on('end', () => {
+                    try {
+                        const parsed = JSON.parse(data)
+                        if (parsed.code || parsed.errors) {
+                            console.error('File upload error:', JSON.stringify(parsed, null, 2))
+                        }
+                        resolve(parsed)
+                    } catch (e) {
+                        console.error('File upload parse error:', data)
+                        resolve({ code: res.statusCode, message: data })
+                    }
+                })
+            })
+
+            req.on('error', reject)
+            req.write(body)
+            req.end()
+        })
     }
 
     reply(interaction, content, ephemeral = false) {

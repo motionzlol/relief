@@ -1,33 +1,36 @@
-const { option } = require('../../../api/slash')
-const { container, text, media } = require('../../../api/components')
+const { container, text, row, button, media } = require('../../../api/components')
+const { color } = require('../../../handlers/config')
 
 module.exports = {
     name: 'avatar',
+    aliases: ['av', 'pfp'],
     description: 'Get a user\'s avatar.',
-    options: [
-        option('user', 'User to get avatar of.', option.user, false)
-    ],
-    run: async ctx => {
-        const targetId = ctx.getOption('user') || ctx.args[0]?.replace(/[<@!>]/g, '') || ctx.userId
+
+    async execute(ctx) {
+        const mention = ctx.args[0]
+        const targetId = mention?.replace(/[<@!>]/g, '') || ctx.userId
+
+        if (!/^\d+$/.test(targetId)) return ctx.reply('Invalid user.')
 
         const user = await ctx.bot.getUser(targetId).catch(() => null)
+        if (!user || user.code) return ctx.reply('User not found.')
 
-        if (!user) {
-            return ctx.reply('User not found.')
-        }
+        const ext = user.avatar?.startsWith('a_') ? 'gif' : 'png'
+        const url = user.avatar
+            ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${ext}?size=4096`
+            : `https://cdn.discordapp.com/embed/avatars/${Number((BigInt(user.id) >> 22n) % 6n)}.png`
 
-        const avatar = user.avatar 
-            ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=1024`
-            : `https://cdn.discordapp.com/embed/avatars/${(BigInt(user.id) >> 22n) % 6n}.png`
-
-        ctx.reply({
+        await ctx.reply({
             components: [
                 container([
-                    text(`## ${user.username}`),
-                    media(avatar)
-                ], { color: 0xf49cb4 })
+                    text(`## ${user.username}'s Avatar`),
+                    media(url)
+                ], { color }),
+                row([
+                    button({ label: 'Open in Browser', style: button.link, url })
+                ])
             ],
             flags: 32768
-        }).catch(e => console.error('avatar error:', e))
+        })
     }
 }
